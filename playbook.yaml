@@ -1,0 +1,457 @@
+---
+- name: Check IP routes
+  hosts: svdc:undc:arista
+  gather_facts: true
+  connection: local
+
+  vars:
+    cli:
+      username: "{{ hdn_user_rw }}"
+      password: "{{ hdn_pass_rw }}"
+    result_file: " {{ playbook_dir }}/verf/interface/{{ inventory_hostname }}-{{ ansible_date_time.date }}}.txt"
+    mail_host: "example1.gmail"
+    mail_from: "example2.gmail"
+    email: "example3.gmail"
+
+  tasks:
+
+    - name: Check if Arista directory exists
+      stat:
+        path: "{{ playbook_dir }}/result/{{ ansible_date_time.date }}/arista"
+      register: directory_check_arista
+
+    - name: Create Arista directory with current date
+      file:
+        path: " {{ playbook_dir }}/verf/interface/{{ inventory_hostname }}-{{ ansible_date_time.date }}/result/{{ ansible_date_time.date }}/arista"
+        state: directory
+      when: not directory_check_arista.stat.exists
+
+    - name: Check if UNDC directory exists
+      stat:
+        path: " {{ playbook_dir }}/result/{{ ansible_date_time.date }}/undc"
+      register: directory_check_undc
+
+    - name: Create UNDC directory with current date
+      file:
+        path: " {{ playbook_dir }}/result/{{ ansible_date_time.date }}/undc"
+        state: directory
+      when: not directory_check_undc.stat.exists
+
+    - name: Check if SVDC directory exists
+      stat:
+        path: " {{ playbook_dir }}/result/{{ ansible_date_time.date }}/svdc"
+      register: directory_check_svdc
+
+    - name: Create SVDC directory with current date
+      file:
+        path: " {{ playbook_dir }}/result/{{ ansible_date_time.date }}/svdc"
+        state: directory
+      when: not directory_check_svdc.stat.exists
+
+    - name: Verification and show commands (SVDC and UNDC)
+      ios_command:
+        authorize: yes
+        provider: "{{ cli }}"
+        commands:
+          - show vlan
+          - show vrf
+          - show interface description
+          - show interface status
+          - show mac address-table
+          - show mac address-table static
+          - show mac address-table dynamic
+          - show ip arp detail vrf all
+          - show vrf interface
+          - show ip route vrf all
+          - sh running-config | exclude username | exclude tacac | exclude snmp
+          - sh inventory all
+      when: model == 'Cisco N9K-C9372PX-E'
+      register: print_output
+     
+    - name: Verification and show commands (7k and 9k)
+      ios_command:
+        authorize: yes
+        provider: "{{ cli }}"
+        commands:
+          - show vlan
+          - show vrf
+          - show interface description
+          - show interface status
+          - show mac address-table
+          - show mac address-table static
+          - show mac address-table dynamic
+          - show ip arp detail vrf all
+          - show vrf interface
+          - show ip route vrf all
+          - sh running-config | exclude username | exclude tacac | exclude snmp
+          - sh interface transceiver
+      when: "'Cisco Nexus7000' in model or 'Cisco N5K-C5548UP' in model"
+      register: print_output_7k
+
+    - name: Verification and show commands (Arista)
+      ios_command:
+        authorize: yes
+        provider: "{{ cli }}"
+        commands:
+          - show vlan
+          - show vrf
+          - show interface description
+          - show interface status
+          - show mac address-table
+          - show mac address-table static
+          - show mac address-table dynamic  
+          - show vrf interface
+          - show ip route vrf all
+          - sh running-config | exclude username | exclude tacac | exclude snmp
+          - sh inventory
+      when: "'arista' in group_names"
+      register: print_output_arista    
+
+    - name: Save output to a file for SVDC and UNDC 9k
+      copy:
+        content: |
+          Switch Name: {{ inventory_hostname }}
+          =================================================
+          - The Result For Show VLAN is:
+          - show vlan:
+          =================================================
+          {{ print_output.stdout[0] }}
+
+          =================================================
+          - The Result For Show VRF is:
+          - show vrf:
+          =================================================
+          {{ print_output.stdout[1] }}
+
+          =================================================
+          - The Result For Show Interface Description is:
+          - show interface description:
+          =================================================
+          {{ print_output.stdout[2] }}
+
+          =================================================
+          - The Result For Show Interface Status is:
+          - show interface status:
+          =================================================
+          {{ print_output.stdout[3] }}
+
+          =================================================
+          - The Result For Show MAC Address-Table is:
+          - show mac address-table:
+          =================================================
+          {{ print_output.stdout[4] }}
+
+          =================================================
+          - The Result For Show MAC Address-Table Static is:
+          - show mac address-table static:
+          =================================================
+          {{ print_output.stdout[5] }}
+
+          =================================================
+          - The Result For Show MAC Address-Table Dynamic is:
+          - show mac address-table dynamic:
+          =================================================
+          {{ print_output.stdout[6] }}
+
+          =================================================
+          - The Result For Show IP ARP Details is:
+          - show ip arp detail vrf all:
+          =================================================
+          {{ print_output.stdout[7] }}
+
+          =================================================
+          - The Result For Show VRF Interface is:
+          - show vrf interface:
+          =================================================
+          {{ print_output.stdout[8] }}
+         
+          =================================================
+          - The Result For Show IP Route VRF is:
+          - show ip route vrf all:
+          =================================================
+          {{ print_output.stdout[9] }}
+         
+          =================================================
+          - The Result For Show Run is:
+          - show running-config:
+          =================================================
+          {{ print_output.stdout[10] }}      
+         
+          =================================================
+          - The Result For Show Inventory All is:
+          - show inventory all:
+          =================================================
+          {{ print_output.stdout[11] }}    
+
+        dest: >-
+          {{ playbook_dir }}/result/{{ ansible_date_time.date }}/{{ 'svdc' if 'svdc' in group_names else 'undc' }}/{{ inventory_hostname }}-{{ ansible_date_time.date }}.txt
+      when: model == 'Cisco N9K-C9372PX-E
+
+
+    - name: Save output to a file for SVDC and UNDC 7k
+      copy:
+        content: |
+          Switch Name: {{ inventory_hostname }}
+          =================================================
+          - The Result For Show VLAN is:
+          - show vlan:
+          =================================================
+          {{ print_output_7k.stdout[0] }}
+
+          =================================================
+          - The Result For Show VRF is:
+          - show vrf:
+          =================================================
+          {{ print_output_7k.stdout[1] }}
+
+          =================================================
+          - The Result For Show Interface Description is:
+          - show interface description:
+          =================================================
+          {{ print_output_7k.stdout[2] }}
+
+          =================================================
+          - The Result For Show Interface Status is:
+          - show interface status:
+          =================================================
+          {{ print_output_7k.stdout[3] }}
+
+          =================================================
+          - The Result For Show MAC Address-Table is:
+          - show mac address-table:
+          =================================================
+          {{ print_output_7k.stdout[4] }}
+
+          =================================================
+          - The Result For Show MAC Address-Table Static is:
+          - show mac address-table static:
+          =================================================
+          {{ print_output_7k.stdout[5] }}
+
+          =================================================
+          - The Result For Show MAC Address-Table Dynamic is:
+          - show mac address-table dynamic:
+          =================================================
+          {{ print_output_7k.stdout[6] }}
+
+          =================================================
+          - The Result For Show IP ARP Details is:
+          - show ip arp detail vrf all:
+          =================================================
+          {{ print_output_7k.stdout[7] }}
+
+          =================================================
+          - The Result For Show VRF Interface is:
+          - show vrf interface:
+          =================================================
+          {{ print_output_7k.stdout[8] }}
+         
+          =================================================
+          - The Result For Show IP Route VRF is:
+          - show ip route vrf all:
+          =================================================
+          {{ print_output_7k.stdout[9] }}
+         
+          =================================================
+          - The Result For Show Run is:
+          - show running-config:
+          =================================================
+          {{ print_output_7k.stdout[10] }}      
+         
+          =================================================
+          - The Result For Show Interface Transceiver is:
+          - show interface transceiver:
+          =================================================
+          {{ print_output_7k.stdout[11] }}    
+
+        dest: >-
+          {{ playbook_dir }}/result/{{ ansible_date_time.date }}/{{ 'svdc' if 'svdc' in group_names else 'undc' }}/{{ inventory_hostname }}-{{ ansible_date_time.date }}.txt
+      when: "'Cisco Nexus7000' in model or 'Cisco N5K-C5548UP' in model"
+
+    - name: Save output to a file for Arista
+      copy:
+        content: |
+          Switch Name: {{ inventory_hostname }}
+          =================================================
+          - The Result For Show VLAN is:
+          - show vlan:
+          =================================================
+          {{ print_output_arista.stdout[0] }}
+
+          =================================================
+          - The Result For Show VRF is:
+          - show vrf:
+          =================================================
+          {{ print_output_arista.stdout[1] }}
+
+          =================================================
+          - The Result For Show Interface Description is:
+          - show interface description:
+          =================================================
+          {{ print_output_arista.stdout[2] }}
+
+          =================================================
+          - The Result For Show Interface Status is:
+          - show interface status:
+          =================================================
+          {{ print_output_arista.stdout[3] }}
+
+          =================================================
+          - The Result For Show MAC Address-Table is:
+          - show mac address-table:
+          =================================================
+          {{ print_output_arista.stdout[4] }}
+
+          =================================================
+          - The Result For Show MAC Address-Table Static is:
+          - show mac address-table static:
+          =================================================
+          {{ print_output_arista.stdout[5] }}
+
+          =================================================
+          - The Result For Show MAC Address-Table Dynamic is:
+          - show mac address-table dynamic:
+          =================================================
+          {{ print_output_arista.stdout[6] }}
+
+          =================================================
+          - The Result For Show VRF Interface is:
+          - show ip vrf interface:
+          =================================================
+          {{ print_output_arista.stdout[7] }}
+
+          =================================================
+          - The Result For Show IP Route VRF is:
+          - show ip route vrf all:
+          =================================================
+          {{ print_output_arista.stdout[8] }}
+
+          =================================================
+          - The Result For Show Run is:
+          - sh running-config:
+          =================================================
+          {{ print_output_arista.stdout[9] }}
+         
+          =================================================
+          - The Result For Show Inventory is:
+          - show inventory:
+          =================================================
+          {{ print_output_arista.stdout[10] }}  
+        dest: >-
+          {{ playbook_dir }}/result/{{ ansible_date_time.date }}/{{ 'arista' if 'arista' in group_names else 'undc' if 'undc' in group_names else 'svdc' }}/{{ inventory_hostname }}-{{ ansible_date_time.date }}.txt
+
+      when: "'arista' in group_names"
+
+    - name: Find command line files for manual push
+      find:
+        paths: " {{ playbook_dir }}/result/{{ ansible_date_time.date }}/{{ item }}"
+      register: found_files
+      with_items:
+        - svdc
+        - undc
+        - arista
+      loop_control:
+        label: "{{ item }}"
+
+    - name: Set facts for found files
+      set_fact:
+        svdc_attachments: "{{ found_files.results[0].files | map(attribute='path') | list }}"
+        undc_attachments: "{{ found_files.results[1].files | map(attribute='path') | list }}"
+        arista_attachments: "{{ found_files.results[2].files | map(attribute='path') | list }}"
+
+ 
+    - name: Send generated files to Network Provisioning Engineer via email SVDC
+      mail:
+        host: "{{ mail_host }}"
+        port: 25
+        subject: " SVDC Switches - Show results"
+        body: |
+
+           Attached are the results for the following show command list.
+               - show vlan
+               - show vrf
+               - show interface description
+               - show interface status
+               - show mac address-table
+               - show mac address-table static
+               - show mac address-table dynamic
+               - show ip arp detail vrf all
+               - show vrf interface
+               - show ip route vrf all
+               - sh running-config | exclude username | exclude tacac | exclude snmp
+               - sh inventory all
+               
+           
+        from: "{{ mail_from }}"
+        to: "{{ email }}"
+
+        attach: "{{ svdc_attachments | join(' ') }}"
+        charset: utf8
+        secure: never
+      run_once: true  
+       
+    - name: Send generated files to Network Provisioning Engineer via email UNDC
+      mail:
+        host: "{{ mail_host }}"
+        port: 25
+        subject: " UNDC Switches - Show results"
+        body: |
+
+           Attached are the results for the following show command list.
+               - show vlan
+               - show vrf
+               - show interface description
+               - show interface status
+               - show mac address-table
+               - show mac address-table static
+               - show mac address-table dynamic
+               - show ip arp detail vrf all
+               - show vrf interface
+               - show ip route vrf all
+               - sh running-config | exclude username | exclude tacac | exclude snmp
+               - sh inventory all
+               
+           The commands have been applied to UNDC switches. Please see the
+           attached file for more details about the results.
+     
+             from: "{{ mail_from }}"
+       
+        to: "{{ email }}"
+        attach: "{{ undc_attachments | join(' ') }}"
+        charset: utf8
+        secure: never
+      run_once: true    
+
+    - name: Send generated files to Network Provisioning Engineer via email ARISTA
+      mail:
+        host: "{{ mail_host }}"
+        port: 25
+        subject: " Arista Switches - Show results"
+        body: |
+
+           Attached are the results for the following show command list.
+               - show vlan
+               - show vrf
+               - show interface description
+               - show interface status
+               - show mac address-table
+               - show mac address-table static
+               - show mac address-table dynamic  
+               - show vrf interface
+               - show ip route vrf all
+               - sh running-config | exclude username | exclude tacac | exclude snmp
+               - sh inventory
+               
+           The commands have been applied to UNDC switches. Please see the
+           attached file for more details about the results.
+     
+           
+        from: "{{ mail_from }}"
+        to: "{{ email }}"
+        attach: "{{ arista_attachments | join(' ') }}"
+        charset: utf8
+        secure: never
+      run_once: true      
+
+
+
